@@ -21,6 +21,8 @@ class MainActivity : Activity() {
     private lateinit var tagsText: TextView
     private lateinit var trackTitle: TextView
     private lateinit var trackArtist: TextView
+    private lateinit var trackSource: TextView
+    private lateinit var identifyBtn: TextView
     private lateinit var statusText: TextView
     private lateinit var matchText: TextView
     private lateinit var scanBtn: Button
@@ -50,6 +52,9 @@ class MainActivity : Activity() {
         tagsText = findViewById(R.id.tags)
         trackTitle = findViewById(R.id.track_title)
         trackArtist = findViewById(R.id.track_artist)
+        trackSource = findViewById(R.id.track_source)
+        identifyBtn = findViewById(R.id.btn_identify)
+        identifyBtn.setOnClickListener { svc?.recognizeNow(true) }
         statusText = findViewById(R.id.status)
         matchText = findViewById(R.id.match)
         scanBtn = findViewById(R.id.btn_scan)
@@ -108,6 +113,15 @@ class MainActivity : Activity() {
         val t = s.track
         trackTitle.text = t?.title ?: if (s.playing) getString(R.string.listening) else "—"
         trackArtist.text = t?.artist ?: ""
+        trackSource.text = when {
+            t == null -> ""
+            t.fromAudio -> getString(R.string.source_audio) +
+                if (t.genres.isNotEmpty()) "  ·  " + t.genres.joinToString(" · ") else ""
+            else -> getString(R.string.source_text)
+        }
+        identifyBtn.text = if (s.recognizing) getString(R.string.identifying) else getString(R.string.identify)
+        identifyBtn.isEnabled = s.playing && !s.recognizing
+        identifyBtn.alpha = if (identifyBtn.isEnabled) 1f else 0.4f
         statusText.text = s.status
         matchText.text = if (s.lastScore >= 0)
             getString(R.string.match_fmt, RadioService.pct(s.lastScore))

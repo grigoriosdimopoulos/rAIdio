@@ -60,6 +60,24 @@
     <string name="status_static">παράσιτα στους %1$s — προσπερνάω</string>
     <string name="status_lost">χάθηκε το σήμα. ξανά σάρωση;</string>
 
+    <!-- αναγνώριση με το αυτί -->
+    <string name="identify">◉ αναγνώρισε το τραγούδι από τον ήχο</string>
+    <string name="identifying">◉ αφουγκράζομαι…</string>
+    <string name="status_listening_hard">ακούω προσεκτικά τον %1$s…</string>
+    <string name="status_no_id">δεν το ξεχώρισα — ομιλία, διαφημίσεις ή κάτι σπάνιο.</string>
+    <string name="status_ear_refused">η υπηρεσία ταύτισης μας αρνήθηκε — το κοινόχρηστο demo κλειδί ίσως εξαντλήθηκε. βάλε δικό σου στις ρυθμίσεις.</string>
+    <string name="status_heard_it">το αναγνώρισα με το αυτί — ταίρι %1$s</string>
+    <string name="status_from_text">το διάβασα από το κείμενο του σταθμού.</string>
+    <string name="source_audio">♪ ακούστηκε με το αυτί</string>
+    <string name="source_text">· από το κείμενο του σταθμού</string>
+    <string name="audio_id_on">αυτί ΑΝΟΙΧΤΟ — αναγνώριση από τον ήχο</string>
+    <string name="audio_id_off">αυτί ΚΛΕΙΣΤΟ — μόνο το κείμενο του σταθμού</string>
+    <string name="audio_id_note">λίγα δευτερόλεπτα ήχου πάνε στο audd.io για ταύτιση. τίποτα άλλο δεν φεύγει από το κινητό.</string>
+    <string name="token_demo">κλειδί audd.io: κοινόχρηστο demo (μπορεί να έχει όριο)</string>
+    <string name="token_mine">κλειδί audd.io: δικό σου</string>
+    <string name="token_title">κλειδί audd.io</string>
+    <string name="token_hint">επικόλλησε token ή άσε κενό για το demo</string>
+
     <string name="no_station">κανένας σταθμός</string>
     <string name="listening">αφουγκράζομαι τον εκφωνητή…</string>
     <string name="match_none">ταίρι ——</string>

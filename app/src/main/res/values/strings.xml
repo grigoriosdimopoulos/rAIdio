@@ -60,6 +60,24 @@
     <string name="status_static">static at %1$s — skipping</string>
     <string name="status_lost">lost the signal. scan again?</string>
 
+    <!-- recognising by ear -->
+    <string name="identify">◉ name this song by ear</string>
+    <string name="identifying">◉ listening…</string>
+    <string name="status_listening_hard">listening closely to %1$s…</string>
+    <string name="status_no_id">couldn\'t make it out — talk, ads, or something obscure.</string>
+    <string name="status_ear_refused">the matching service turned us away — the shared demo key may be spent. add your own in settings.</string>
+    <string name="status_heard_it">recognised by ear — match %1$s</string>
+    <string name="status_from_text">read off the station\'s own text.</string>
+    <string name="source_audio">♪ heard by ear</string>
+    <string name="source_text">· from the station text</string>
+    <string name="audio_id_on">ear ON — identify songs from the sound</string>
+    <string name="audio_id_off">ear OFF — trust the station\'s text only</string>
+    <string name="audio_id_note">a few seconds of audio go to audd.io to be matched. nothing else leaves the phone.</string>
+    <string name="token_demo">audd.io key: shared demo (may be rate-limited)</string>
+    <string name="token_mine">audd.io key: your own</string>
+    <string name="token_title">audd.io key</string>
+    <string name="token_hint">paste a token, or leave empty for the demo one</string>
+
     <string name="no_station">no station</string>
     <string name="listening">listening for the announcer…</string>
     <string name="match_none">match ——</string>

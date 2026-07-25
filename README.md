@@ -16,6 +16,32 @@ like stations on the band. There are two bands:
   exact spot on the dial; the rest get free slots. The list is cached
   on-device and can be refetched from settings.
 
+## Recognising songs by ear
+
+rAIdio does not trust what a station says it is playing — most stations
+publish nothing, and plenty publish their own advertising. Instead it
+**captures a few seconds of the live stream and fingerprints the actual
+audio** through [audd.io](https://audd.io), getting back artist, title and
+genre. That is how it names songs on stations that broadcast no metadata
+at all, which is the majority of Greek FM.
+
+- ICY text is still used when it looks like a real song credit
+  ("Artist - Title") — it is instant and free. A bare line of text is
+  treated as station promo and the ear settles it instead.
+- Recognition takes about 2–3 seconds end to end and is fast enough to
+  run inside the greedy scan; the scanner waits for the fingerprint
+  before judging a station.
+- Genres from the match feed straight into the taste model, weighted
+  double, so it learns *what kind of music* you like rather than just
+  which stations.
+- Tap **"name this song by ear"** to force a match at any time.
+
+**What leaves the phone:** a ~7 second clip of the radio stream, sent to
+audd.io to be matched. Nothing else — no location, no identifiers, no
+listening history. It can be switched off entirely in settings, in which
+case the app falls back to station text only. The app ships with audd.io's
+shared demo key, which is rate-limited; you can paste your own in settings.
+
 ## What it does
 
 - **Greedy scan** — press *scan* and it tries stations in order of your
@@ -25,9 +51,9 @@ like stations on the band. There are two bands:
   perfect, which keeps the scan fast. If nothing clears the bar on a full
   pass, it settles for the best thing it heard.
 - **Learns from feedback** — ♥ / ✕ nudge per-feature weights (station,
-  genre tags, artist, title words) in a tiny online logistic model stored
-  on-device. Telling it a pick was wrong (✕) makes it learn *and*
-  immediately resume scanning, skipping that station.
+  genre tags, recognised genres, artist, title words) in a tiny online
+  logistic model stored on-device. Telling it a pick was wrong (✕) makes
+  it learn *and* immediately resume scanning, skipping that station.
 - **Manual tuning** — drag the hand-inked dial needle (it snaps to the
   nearest station) or step with ◀ / ▶.
 - **One main screen** — big frequency readout, dial, station, now-playing

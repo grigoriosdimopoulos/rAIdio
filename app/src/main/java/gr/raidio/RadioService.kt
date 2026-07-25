@@ -78,6 +78,12 @@ class RadioService : Service(), Player.Listener {
     private var bestScore = -1.0
     private var settling = false
 
+    /** bumped on every tune, so a late recognition can tell it's stale */
+    private var tuneGen = 0
+    private val recogPool = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val recogCooldown = HashMap<String, Long>()
+    var recognizing = false; private set
+
     override fun onCreate() {
         super.onCreate()
         Core.init(this)
@@ -106,8 +112,69 @@ class RadioService : Service(), Player.Listener {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        recogPool.shutdownNow()
         player.release()
         super.onDestroy()
+    }
+
+    // ---- listening to the sound ------------------------------------------
+
+    /**
+     * Identify what is playing by fingerprinting the audio itself. Stations
+     * that publish ICY text get identified for free, so this only fires when
+     * that text hasn't shown up — after a short grace period.
+     */
+    private val recognizeSoon = Runnable { recognizeNow(false) }
+
+    private fun scheduleRecognition(graceMs: Long) {
+        handler.removeCallbacks(recognizeSoon)
+        if (!Recognizer.isEnabled(this)) return
+        handler.postDelayed(recognizeSoon, graceMs)
+    }
+
+    /** @param force ignore the per-station cooldown (used by the manual button) */
+    fun recognizeNow(force: Boolean) {
+        val st = current ?: return
+        if (!Recognizer.isEnabled(this)) return
+        if (recognizing) return
+        val now = System.currentTimeMillis()
+        if (!force && (recogCooldown[st.id] ?: 0L) > now) return
+        recogCooldown[st.id] = now + 30_000
+
+        val gen = tuneGen
+        recognizing = true
+        if (!scanning) {
+            status = getString(R.string.status_listening_hard, st.name)
+            push()
+        }
+        recogPool.execute {
+            val out = try {
+                Recognizer.identify(this, st.url)
+            } catch (_: Exception) {
+                Recognizer.Outcome(null, true)
+            }
+            handler.post {
+                recognizing = false
+                if (gen != tuneGen) return@post          // we've moved on since
+                val song = out.result
+                if (song != null) {
+                    onTrackIdentified(TrackInfo.fromRecognition(song))
+                    return@post
+                }
+                // back off harder when the service itself turned us away
+                recogCooldown[st.id] = System.currentTimeMillis() +
+                    if (out.serviceRefused) 120_000 else 20_000
+                if (scanning) {
+                    // talk, ads or silence — judge the station on what we have
+                    evaluate(track)
+                } else {
+                    status = getString(
+                        if (out.serviceRefused) R.string.status_ear_refused else R.string.status_no_id
+                    )
+                    push()
+                }
+            }
+        }
     }
 
     // ---- bands -----------------------------------------------------------
@@ -195,6 +262,7 @@ class RadioService : Service(), Player.Listener {
         handler.removeCallbacksAndMessages(null)
         status = getString(R.string.status_tuned, st.name)
         tuneInternal(st)
+        scheduleRecognition(3000)
     }
 
     fun tuneNearest(freq: Double) {
@@ -215,6 +283,7 @@ class RadioService : Service(), Player.Listener {
     fun stopPlayback() {
         scanning = false
         settling = false
+        tuneGen++
         handler.removeCallbacksAndMessages(null)
         player.stop()
         playing = false
@@ -226,7 +295,7 @@ class RadioService : Service(), Player.Listener {
     fun like() {
         val st = current ?: return
         val t = track
-        Core.taste.learn(Core.taste.featuresOf(st.id, st.tags, t?.artist, t?.title), true)
+        Core.taste.learn(Core.taste.featuresOf(st, t), true)
         if (t != null) Core.history.setVerdict(st, t, 1)
         lastScore = Core.taste.score(st, t)
         status = getString(R.string.status_noted_like)
@@ -237,7 +306,7 @@ class RadioService : Service(), Player.Listener {
     fun dislike() {
         val st = current ?: return
         val t = track
-        Core.taste.learn(Core.taste.featuresOf(st.id, st.tags, t?.artist, t?.title), false)
+        Core.taste.learn(Core.taste.featuresOf(st, t), false)
         if (t != null) Core.history.setVerdict(st, t, -1)
         status = getString(R.string.status_noted_dislike)
         push()
@@ -246,8 +315,19 @@ class RadioService : Service(), Player.Listener {
 
     // ---- scan machinery --------------------------------------------------
 
-    private val probeTimeout = Runnable {
-        if (scanning) evaluate(null)
+    private var probeExtensions = 0
+
+    private val probeTimeout: Runnable = object : Runnable {
+        override fun run() {
+            if (!scanning) return
+            // don't judge a station while its fingerprint is still in the post
+            if (recognizing && probeExtensions < 8) {
+                probeExtensions++
+                handler.postDelayed(this, 1500)
+                return
+            }
+            evaluate(track)
+        }
     }
 
     private fun probe() {
@@ -268,8 +348,10 @@ class RadioService : Service(), Player.Listener {
         val st = order[scanIdx]
         status = getString(R.string.status_scanning, fmtFreq(st.freq), st.name)
         tuneInternal(st)
+        probeExtensions = 0
         handler.removeCallbacks(probeTimeout)
         handler.postDelayed(probeTimeout, Core.taste.probeSeconds * 1000L)
+        scheduleRecognition(2000)
     }
 
     private fun evaluate(t: TrackInfo?) {
@@ -300,6 +382,8 @@ class RadioService : Service(), Player.Listener {
         current = st
         track = null
         lastScore = -1.0
+        tuneGen++
+        handler.removeCallbacks(recognizeSoon)
         player.setMediaItem(MediaItem.fromUri(st.url))
         player.prepare()
         player.playWhenReady = true
@@ -309,22 +393,39 @@ class RadioService : Service(), Player.Listener {
         updateNotification()
     }
 
+    /** Text the station published about itself. Cheap, but often junk. */
     private fun onNewTrackRaw(raw: String) {
         val st = current ?: return
         val t = TrackInfo.parse(raw) ?: return
         if (t.raw == track?.raw) return
         if (t.raw.equals(st.name, ignoreCase = true)) return // some streams echo the station name
+
+        // "Artist - Title" is a real song credit; a bare line is usually the
+        // station plugging itself, so let the ear settle it instead.
+        if (t.artist == null && Recognizer.isEnabled(this)) {
+            if (track == null) track = t
+            push()
+            return
+        }
+        handler.removeCallbacks(recognizeSoon)
+        onTrackIdentified(t)
+    }
+
+    /** A song we're confident about, from the text or from the sound. */
+    private fun onTrackIdentified(t: TrackInfo) {
+        val st = current ?: return
         track = t
+        Core.history.addHeard(st, t)
         if (scanning) {
             handler.removeCallbacks(probeTimeout)
             evaluate(t)
         } else {
-            Core.history.addHeard(st, t)
             lastScore = Core.taste.score(st, t)
-            if (settling) {
-                settling = false
-                status = getString(R.string.status_settled)
-            }
+            status = if (t.fromAudio)
+                getString(R.string.status_heard_it, pct(lastScore))
+            else
+                getString(R.string.status_from_text)
+            if (settling) settling = false
             push()
             updateNotification()
         }

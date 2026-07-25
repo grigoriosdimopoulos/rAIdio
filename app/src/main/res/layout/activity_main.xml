@@ -187,6 +187,33 @@
             android:fontFamily="serif"
             android:textStyle="italic"
             android:textColor="@color/ink_soft" />
+
+        <TextView
+            android:id="@+id/track_source"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:gravity="center_horizontal"
+            android:textSize="10sp"
+            android:letterSpacing="0.08"
+            android:textColor="@color/brass" />
+
+        <TextView
+            android:id="@+id/btn_identify"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="10dp"
+            android:text="@string/identify"
+            android:background="@drawable/btn_accent"
+            android:textColor="@color/sel_accent_text"
+            android:textSize="12sp"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:paddingTop="7dp"
+            android:paddingBottom="7dp"
+            android:clickable="true"
+            android:focusable="true" />
     </LinearLayout>
 
     <!-- status -->

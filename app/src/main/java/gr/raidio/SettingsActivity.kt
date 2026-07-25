@@ -29,6 +29,8 @@ class SettingsActivity : Activity() {
     private lateinit var tabLiked: TextView
     private lateinit var tabDisliked: TextView
     private lateinit var regionBtn: Button
+    private lateinit var audioIdBtn: Button
+    private lateinit var tokenBtn: Button
 
     private var svc: RadioService? = null
     private val conn = object : ServiceConnection {
@@ -80,6 +82,36 @@ class SettingsActivity : Activity() {
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
+
+        // recognising songs by ear
+        audioIdBtn = findViewById(R.id.btn_audio_id)
+        tokenBtn = findViewById(R.id.btn_token)
+        updateEarLabels()
+        audioIdBtn.setOnClickListener {
+            Recognizer.setEnabled(this, !Recognizer.isEnabled(this))
+            updateEarLabels()
+        }
+        tokenBtn.setOnClickListener {
+            val edit = EditText(this)
+            edit.inputType = InputType.TYPE_CLASS_TEXT
+            edit.hint = getString(R.string.token_hint)
+            edit.setText(
+                getSharedPreferences("raidio", MODE_PRIVATE).getString("audd_token", "")
+            )
+            val wrap = FrameLayout(this)
+            val pad = (16 * resources.displayMetrics.density).toInt()
+            wrap.setPadding(pad, 0, pad, 0)
+            wrap.addView(edit)
+            AlertDialog.Builder(this)
+                .setTitle(R.string.token_title)
+                .setView(wrap)
+                .setPositiveButton(R.string.region_save) { _, _ ->
+                    Recognizer.setToken(this, edit.text.toString())
+                    updateEarLabels()
+                }
+                .setNegativeButton(R.string.region_cancel, null)
+                .show()
+        }
 
         // local band region
         regionBtn = findViewById(R.id.btn_region)
@@ -142,7 +174,9 @@ class SettingsActivity : Activity() {
                     )
                 ) { _, which ->
                     val st = StationRepo.byId(this, e.stationId)
-                    val feats = Core.taste.featuresOf(e.stationId, st?.tags ?: emptyList(), e.artist, e.title)
+                    val feats = Core.taste.featuresOf(
+                        e.stationId, st?.tags ?: emptyList(), e.artist, e.title, e.genres
+                    )
                     when (which) {
                         0 -> { Core.history.setVerdictAt(e.ts, 1); Core.taste.learn(feats, true) }
                         1 -> { Core.history.setVerdictAt(e.ts, -1); Core.taste.learn(feats, false) }
@@ -170,6 +204,16 @@ class SettingsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         reload()
+    }
+
+    private fun updateEarLabels() {
+        val on = Recognizer.isEnabled(this)
+        audioIdBtn.text = getString(if (on) R.string.audio_id_on else R.string.audio_id_off)
+        tokenBtn.text = getString(
+            if (Recognizer.hasOwnToken(this)) R.string.token_mine else R.string.token_demo
+        )
+        tokenBtn.isEnabled = on
+        tokenBtn.alpha = if (on) 1f else 0.4f
     }
 
     private fun updateRegionLabel() {
@@ -212,8 +256,10 @@ class SettingsActivity : Activity() {
             val e = rows[position]
             v.findViewById<TextView>(R.id.row_title).text =
                 if (e.artist != null) "${e.artist} — ${e.title}" else e.title
+            val ear = if (e.fromAudio) "♪ " else ""
+            val genres = if (e.genres.isNotEmpty()) "   " + e.genres.joinToString(" · ") else ""
             v.findViewById<TextView>(R.id.row_sub).text =
-                "${RadioService.fmtFreq(e.freq)}  ${e.stationName}   ${df.format(Date(e.ts))}"
+                "$ear${RadioService.fmtFreq(e.freq)}  ${e.stationName}   ${df.format(Date(e.ts))}$genres"
             val mark = v.findViewById<TextView>(R.id.row_mark)
             when (e.verdict) {
                 1 -> { mark.text = "♥"; mark.setTextColor(resources.getColor(R.color.accent)) }

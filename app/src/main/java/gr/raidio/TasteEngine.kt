@@ -30,10 +30,22 @@ class TasteEngine(ctx: Context) {
 
     fun hasLearnedAnything(): Boolean = weights.isNotEmpty()
 
-    fun featuresOf(stationId: String, tags: List<String>, artist: String?, title: String?): List<String> {
+    fun featuresOf(
+        stationId: String,
+        tags: List<String>,
+        artist: String?,
+        title: String?,
+        genres: List<String> = emptyList()
+    ): List<String> {
         val f = ArrayList<String>()
         f.add("station:$stationId")
         for (t in tags) f.add("tag:" + norm(t))
+        // genres come from the song itself, so they carry more signal than the
+        // station's blurb — count them twice
+        for (g in genres) {
+            f.add("genre:" + norm(g))
+            f.add("genre:" + norm(g))
+        }
         if (!artist.isNullOrBlank()) f.add("artist:" + norm(artist))
         if (!title.isNullOrBlank()) {
             for (w in tokens(title)) f.add("word:$w")
@@ -41,8 +53,10 @@ class TasteEngine(ctx: Context) {
         return f
     }
 
-    fun score(st: Station, t: TrackInfo?): Double =
-        scoreFeatures(featuresOf(st.id, st.tags, t?.artist, t?.title))
+    fun featuresOf(st: Station, t: TrackInfo?): List<String> =
+        featuresOf(st.id, st.tags, t?.artist, t?.title, t?.genres ?: emptyList())
+
+    fun score(st: Station, t: TrackInfo?): Double = scoreFeatures(featuresOf(st, t))
 
     fun scoreFeatures(feats: List<String>): Double {
         if (feats.isEmpty()) return 0.5

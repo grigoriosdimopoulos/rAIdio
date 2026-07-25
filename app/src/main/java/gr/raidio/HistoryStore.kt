@@ -14,7 +14,9 @@ class HistoryStore(ctx: Context) {
         val freq: Double,
         val artist: String?,
         val title: String,
-        var verdict: Int // 1 liked, -1 disliked, 0 just heard
+        var verdict: Int, // 1 liked, -1 disliked, 0 just heard
+        val genres: List<String> = emptyList(),
+        val fromAudio: Boolean = false
     )
 
     private val file = File(ctx.filesDir, "history.json")
@@ -26,7 +28,7 @@ class HistoryStore(ctx: Context) {
     fun addHeard(st: Station, t: TrackInfo) {
         val head = items.firstOrNull()
         if (head != null && head.stationId == st.id && head.title == t.title) return
-        items.add(0, Entry(System.currentTimeMillis(), st.id, st.name, st.freq, t.artist, t.title, 0))
+        items.add(0, entry(st, t, 0))
         while (items.size > 400) items.removeAt(items.size - 1)
         save()
     }
@@ -37,10 +39,15 @@ class HistoryStore(ctx: Context) {
         if (e != null) {
             e.verdict = verdict
         } else {
-            items.add(0, Entry(System.currentTimeMillis(), st.id, st.name, st.freq, t.artist, t.title, verdict))
+            items.add(0, entry(st, t, verdict))
         }
         save()
     }
+
+    private fun entry(st: Station, t: TrackInfo, verdict: Int) = Entry(
+        System.currentTimeMillis(), st.id, st.name, st.freq,
+        t.artist, t.title, verdict, t.genres, t.fromAudio
+    )
 
     @Synchronized
     fun setVerdictAt(ts: Long, verdict: Int) {
@@ -63,11 +70,16 @@ class HistoryStore(ctx: Context) {
             val arr = JSONArray(file.readText())
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
+                val genres = ArrayList<String>()
+                o.optJSONArray("genres")?.let { g ->
+                    for (j in 0 until g.length()) genres.add(g.getString(j))
+                }
                 items.add(
                     Entry(
                         o.getLong("ts"), o.getString("sid"), o.getString("sname"),
                         o.getDouble("freq"), o.optString("artist").ifBlank { null },
-                        o.getString("title"), o.getInt("verdict")
+                        o.getString("title"), o.getInt("verdict"),
+                        genres, o.optBoolean("audio", false)
                     )
                 )
             }
@@ -82,6 +94,8 @@ class HistoryStore(ctx: Context) {
                 o.put("ts", e.ts); o.put("sid", e.stationId); o.put("sname", e.stationName)
                 o.put("freq", e.freq); o.put("artist", e.artist ?: ""); o.put("title", e.title)
                 o.put("verdict", e.verdict)
+                o.put("genres", JSONArray(e.genres))
+                o.put("audio", e.fromAudio)
                 arr.put(o)
             }
             file.writeText(arr.toString())

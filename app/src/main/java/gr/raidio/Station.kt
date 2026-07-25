@@ -11,7 +11,14 @@ data class Station(
     val freq: Double
 )
 
-data class TrackInfo(val artist: String?, val title: String, val raw: String) {
+data class TrackInfo(
+    val artist: String?,
+    val title: String,
+    val raw: String,
+    val genres: List<String> = emptyList(),
+    /** true when the song was identified by listening, not by reading the stream's text */
+    val fromAudio: Boolean = false
+) {
     companion object {
         fun parse(rawIn: String): TrackInfo? {
             val raw = rawIn.trim()
@@ -23,6 +30,14 @@ data class TrackInfo(val artist: String?, val title: String, val raw: String) {
                 TrackInfo(null, raw, raw)
             }
         }
+
+        fun fromRecognition(r: Recognizer.Result): TrackInfo = TrackInfo(
+            artist = r.artist,
+            title = r.title,
+            raw = if (r.artist != null) "${r.artist} - ${r.title}" else r.title,
+            genres = r.genres,
+            fromAudio = true
+        )
     }
 }
 
