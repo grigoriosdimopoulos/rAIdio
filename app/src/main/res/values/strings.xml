@@ -27,4 +27,41 @@
     <string name="mark_dislike">✕ dislike — teach it</string>
     <string name="mark_clear">· clear mark</string>
     <string name="mhz">MHz · FM</string>
+
+    <!-- bands / local stations -->
+    <string name="band_world">band · world</string>
+    <string name="band_local">band · local %1$s</string>
+    <string name="status_band_world">world band — the curated dial.</string>
+    <string name="status_band_local">local band — stations from around you.</string>
+    <string name="local_searching">asking around for stations near %1$s…</string>
+    <string name="local_found">%1$d local stations pinned on the dial (%2$s)</string>
+    <string name="local_none">the directory had nothing for “%1$s” — set a region by hand?</string>
+    <string name="local_fail">couldn\'t reach the station directory — try again later.</string>
+    <string name="region_auto">local region: %1$s — detected</string>
+    <string name="region_manual">local region: %1$s — set by hand</string>
+    <string name="region_title">local band region</string>
+    <string name="region_hint">2-letter country (GR) or a city / area</string>
+    <string name="region_save">keep</string>
+    <string name="region_cancel">leave it</string>
+    <string name="refresh_local">refetch the local stations</string>
+
+    <!-- tuner statuses -->
+    <string name="status_idle">quiet. press scan, or drag the dial.</string>
+    <string name="status_held">held at %1$s — %2$s</string>
+    <string name="status_tuned">tuned by hand — %1$s</string>
+    <string name="status_noted_like">noted: more of this.</string>
+    <string name="status_noted_dislike">noted: not that. moving on…</string>
+    <string name="status_settling">no clean match — settling for best heard (%1$s)</string>
+    <string name="status_settled">settled here — best of the pass</string>
+    <string name="status_nothing">nothing came through. check the aerial (network)?</string>
+    <string name="status_scanning">scanning… %1$s  %2$s</string>
+    <string name="status_first_catch">first catch — teach me with ♥ / ✕</string>
+    <string name="status_locked">locked: match %1$s ≥ %2$s</string>
+    <string name="status_static">static at %1$s — skipping</string>
+    <string name="status_lost">lost the signal. scan again?</string>
+
+    <string name="no_station">no station</string>
+    <string name="listening">listening for the announcer…</string>
+    <string name="match_none">match ——</string>
+    <string name="match_fmt">match %1$s</string>
 </resources>

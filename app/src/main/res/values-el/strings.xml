@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">rAIdio</string>
+    <string name="subtitle">χειροποίητο ραδιόφωνο · μαθαίνει το αυτί σου</string>
+    <string name="scan">σάρωση</string>
+    <string name="scanning">σαρώνει… (πάτα για στάση)</string>
+    <string name="now_playing">— παίζει τώρα —</string>
+    <string name="like">♥ μ\' αρέσει</string>
+    <string name="dislike">✕ όχι αυτό</string>
+    <string name="quiet">■ ησυχία</string>
+    <string name="prev">◀</string>
+    <string name="next">▶</string>
+    <string name="settings">ημερολόγιο / ρυθμίσεις</string>
+    <string name="back">← πίσω</string>
+    <string name="settings_title">το ημερολόγιο</string>
+    <string name="pickiness_fmt">επιλεκτικότητα — κλείδωμα όταν ταίρι ≥ %1$d%%</string>
+    <string name="patience_fmt">υπομονή — %1$d δευτ. σε κάθε σταθμό</string>
+    <string name="forget">ξέχνα όσα σου έμαθα</string>
+    <string name="forget_confirm">να σβήσω το γούστο που έμαθα; το ημερολόγιο μένει.</string>
+    <string name="forget_yes">σβήσ\' το</string>
+    <string name="forget_no">κράτα το</string>
+    <string name="tab_all">όλα</string>
+    <string name="tab_liked">♥ άρεσαν</string>
+    <string name="tab_disliked">✕ όχι</string>
+    <string name="history_empty">τίποτα στο ημερολόγιο ακόμη.\nσάρωσε λίγο, οι σελίδες γεμίζουν μόνες τους.</string>
+    <string name="mark_like">♥ μ\' αρέσει — δίδαξέ το</string>
+    <string name="mark_dislike">✕ δεν μ\' αρέσει — δίδαξέ το</string>
+    <string name="mark_clear">· καθάρισε το σημάδι</string>
+    <string name="mhz">MHz · FM</string>
+
+    <!-- μπάντες / τοπικοί σταθμοί -->
+    <string name="band_world">μπάντα · κόσμος</string>
+    <string name="band_local">μπάντα · τοπικά %1$s</string>
+    <string name="status_band_world">παγκόσμια μπάντα — το διαλεγμένο καντράν.</string>
+    <string name="status_band_local">τοπική μπάντα — σταθμοί από γύρω σου.</string>
+    <string name="local_searching">ρωτάω τριγύρω για σταθμούς κοντά σε %1$s…</string>
+    <string name="local_found">%1$d τοπικοί σταθμοί καρφιτσώθηκαν στο καντράν (%2$s)</string>
+    <string name="local_none">ο κατάλογος δεν είχε τίποτα για «%1$s» — όρισε περιοχή με το χέρι;</string>
+    <string name="local_fail">δεν βρήκα τον κατάλογο σταθμών — δοκίμασε ξανά αργότερα.</string>
+    <string name="region_auto">τοπική περιοχή: %1$s — εντοπίστηκε</string>
+    <string name="region_manual">τοπική περιοχή: %1$s — δική σου επιλογή</string>
+    <string name="region_title">περιοχή τοπικής μπάντας</string>
+    <string name="region_hint">κωδικός χώρας (GR) ή πόλη / περιοχή</string>
+    <string name="region_save">κράτα</string>
+    <string name="region_cancel">άσε</string>
+    <string name="refresh_local">ξαναφέρε τους τοπικούς σταθμούς</string>
+
+    <!-- καταστάσεις δέκτη -->
+    <string name="status_idle">ησυχία. πάτα σάρωση ή σύρε τη βελόνα.</string>
+    <string name="status_held">κρατήθηκε στους %1$s — %2$s</string>
+    <string name="status_tuned">συντονίστηκε με το χέρι — %1$s</string>
+    <string name="status_noted_like">σημειώθηκε: κι άλλα τέτοια.</string>
+    <string name="status_noted_dislike">σημειώθηκε: όχι αυτό. προχωράμε…</string>
+    <string name="status_settling">κανένα καθαρό ταίρι — μένω στο καλύτερο που άκουσα (%1$s)</string>
+    <string name="status_settled">έμεινα εδώ — το καλύτερο της βόλτας</string>
+    <string name="status_nothing">δεν πέρασε τίποτα. για δες την κεραία (δίκτυο);</string>
+    <string name="status_scanning">σαρώνει… %1$s  %2$s</string>
+    <string name="status_first_catch">πρώτη ψαριά — μάθε με με ♥ / ✕</string>
+    <string name="status_locked">κλείδωσε: ταίρι %1$s ≥ %2$s</string>
+    <string name="status_static">παράσιτα στους %1$s — προσπερνάω</string>
+    <string name="status_lost">χάθηκε το σήμα. ξανά σάρωση;</string>
+
+    <string name="no_station">κανένας σταθμός</string>
+    <string name="listening">αφουγκράζομαι τον εκφωνητή…</string>
+    <string name="match_none">ταίρι ——</string>
+    <string name="match_fmt">ταίρι %1$s</string>
+</resources>

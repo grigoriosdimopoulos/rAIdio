@@ -2,9 +2,19 @@
 
 A handmade-looking Android radio set that hunts for music you like.
 
-Phones don't let apps touch the FM tuner chip, so rAIdio maps **26 live,
-free radio streams** (SomaFM, Radio Paradise) onto a classic FM dial
-(87.9–107.9 MHz) and treats them like stations on the band.
+Phones don't let apps touch the FM tuner chip, so rAIdio maps live
+internet streams onto a classic FM dial (87.5–108 MHz) and treats them
+like stations on the band. There are two bands:
+
+- **world** — 26 curated streams (SomaFM, Radio Paradise) shipped in
+  `assets/stations.json`.
+- **local** — the most-listened stations *around you*, fetched from the
+  open [radio-browser.info](https://www.radio-browser.info) directory.
+  The region comes from your SIM / network country automatically, or you
+  can type a country code or city in settings. Stations that carry their
+  real FM frequency in their name (e.g. "SKAI 100.3") are pinned to that
+  exact spot on the dial; the rest get free slots. The list is cached
+  on-device and can be refetched from settings.
 
 ## What it does
 

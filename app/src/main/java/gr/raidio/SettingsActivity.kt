@@ -2,11 +2,18 @@ package gr.raidio
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ComponentName
+import android.content.Intent
+import android.content.ServiceConnection
 import android.os.Bundle
+import android.os.IBinder
+import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ListView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -21,6 +28,15 @@ class SettingsActivity : Activity() {
     private lateinit var tabAll: TextView
     private lateinit var tabLiked: TextView
     private lateinit var tabDisliked: TextView
+    private lateinit var regionBtn: Button
+
+    private var svc: RadioService? = null
+    private val conn = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            svc = (binder as RadioService.LocalBinder).service
+        }
+        override fun onServiceDisconnected(name: ComponentName?) { svc = null }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,6 +80,35 @@ class SettingsActivity : Activity() {
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
+
+        // local band region
+        regionBtn = findViewById(R.id.btn_region)
+        updateRegionLabel()
+        regionBtn.setOnClickListener {
+            val edit = EditText(this)
+            edit.inputType = InputType.TYPE_CLASS_TEXT
+            edit.hint = getString(R.string.region_hint)
+            edit.setText(if (LocalStations.isOverridden(this)) LocalStations.effectiveRegion(this) else "")
+            val wrap = FrameLayout(this)
+            val pad = (16 * resources.displayMetrics.density).toInt()
+            wrap.setPadding(pad, 0, pad, 0)
+            wrap.addView(edit)
+            AlertDialog.Builder(this)
+                .setTitle(R.string.region_title)
+                .setView(wrap)
+                .setPositiveButton(R.string.region_save) { _, _ ->
+                    var r = edit.text.toString().trim()
+                    if (r.length == 2) r = r.uppercase()
+                    LocalStations.setOverride(this, r)
+                    updateRegionLabel()
+                    svc?.refreshLocal()
+                }
+                .setNegativeButton(R.string.region_cancel, null)
+                .show()
+        }
+        findViewById<Button>(R.id.btn_refresh_local).setOnClickListener {
+            svc?.refreshLocal()
+        }
 
         findViewById<Button>(R.id.btn_forget).setOnClickListener {
             AlertDialog.Builder(this)
@@ -110,9 +155,29 @@ class SettingsActivity : Activity() {
         setFilter(0)
     }
 
+    override fun onStart() {
+        super.onStart()
+        val i = Intent(this, RadioService::class.java)
+        bindService(i, conn, BIND_AUTO_CREATE)
+    }
+
+    override fun onStop() {
+        try { unbindService(conn) } catch (_: Exception) { }
+        svc = null
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         reload()
+    }
+
+    private fun updateRegionLabel() {
+        val region = LocalStations.effectiveRegion(this)
+        regionBtn.text = getString(
+            if (LocalStations.isOverridden(this)) R.string.region_manual else R.string.region_auto,
+            region
+        )
     }
 
     private fun setFilter(f: Int) {

@@ -70,12 +70,37 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="10dp">
+
+        <Button
+            android:id="@+id/btn_region"
+            style="@style/InkButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1.6"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btn_refresh_local"
+            style="@style/InkButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginLeft="8dp"
+            android:textSize="12sp"
+            android:text="@string/refresh_local" />
+    </LinearLayout>
+
     <Button
         android:id="@+id/btn_forget"
         style="@style/InkButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:text="@string/forget" />
 
     <!-- history tabs -->

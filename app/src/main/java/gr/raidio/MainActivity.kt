@@ -24,6 +24,7 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var matchText: TextView
     private lateinit var scanBtn: Button
+    private lateinit var bandBtn: TextView
 
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -52,6 +53,8 @@ class MainActivity : Activity() {
         statusText = findViewById(R.id.status)
         matchText = findViewById(R.id.match)
         scanBtn = findViewById(R.id.btn_scan)
+        bandBtn = findViewById(R.id.btn_band)
+        bandBtn.setOnClickListener { svc?.toggleBand() }
 
         trackTitle.isSelected = true // start the marquee
 
@@ -97,16 +100,22 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val s = svc ?: return
+        dial.stations = s.stations
         val st = s.current
         freqText.text = if (st != null) RadioService.fmtFreq(st.freq) else "——.—"
-        stationText.text = st?.name ?: "no station"
+        stationText.text = st?.name ?: getString(R.string.no_station)
         tagsText.text = st?.tags?.joinToString("  ·  ") ?: ""
         val t = s.track
-        trackTitle.text = t?.title ?: if (s.playing) "listening for the announcer…" else "—"
+        trackTitle.text = t?.title ?: if (s.playing) getString(R.string.listening) else "—"
         trackArtist.text = t?.artist ?: ""
         statusText.text = s.status
-        matchText.text = if (s.lastScore >= 0) "match ${RadioService.pct(s.lastScore)}" else "match ——"
+        matchText.text = if (s.lastScore >= 0)
+            getString(R.string.match_fmt, RadioService.pct(s.lastScore))
+        else getString(R.string.match_none)
         scanBtn.text = if (s.scanning) getString(R.string.scanning) else getString(R.string.scan)
+        bandBtn.text = if (s.band == RadioService.Band.LOCAL)
+            getString(R.string.band_local, LocalStations.effectiveRegion(this))
+        else getString(R.string.band_world)
         if (st != null) dial.setFrequency(st.freq, animate = true)
     }
 }

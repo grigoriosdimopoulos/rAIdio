@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.os.Binder
 import android.os.Build
@@ -32,9 +33,14 @@ import kotlin.math.abs
  * listen just long enough to catch the "now playing" metadata, score it,
  * and STOP at the first station that clears the threshold — not the global
  * best. If nothing clears it, settle for the best thing heard on the pass.
+ *
+ * Two bands share the dial: WORLD (curated streams shipped in assets) and
+ * LOCAL (stations around the user, fetched from radio-browser.info).
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class RadioService : Service(), Player.Listener {
+
+    enum class Band { WORLD, LOCAL }
 
     inner class LocalBinder : Binder() {
         val service: RadioService get() = this@RadioService
@@ -43,9 +49,19 @@ class RadioService : Service(), Player.Listener {
     private val binder = LocalBinder()
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var player: ExoPlayer
+    private lateinit var prefs: SharedPreferences
 
-    lateinit var stations: List<Station>
+    private var worldStations: List<Station> = emptyList()
+    var localStations: List<Station> = emptyList()
         private set
+    var fetchingLocal = false
+        private set
+
+    var band: Band = Band.WORLD
+        private set
+
+    val stations: List<Station>
+        get() = if (band == Band.LOCAL) localStations else worldStations
 
     var listener: (() -> Unit)? = null
 
@@ -53,20 +69,25 @@ class RadioService : Service(), Player.Listener {
     var track: TrackInfo? = null; private set
     var scanning = false; private set
     var playing = false; private set
-    var status = "quiet. press scan, or drag the dial."; private set
+    var status = ""; private set
     var lastScore = -1.0; private set
 
     private var order: List<Station> = emptyList()
     private var scanIdx = 0
     private var best: Station? = null
     private var bestScore = -1.0
-    private var bestTrack: TrackInfo? = null
     private var settling = false
 
     override fun onCreate() {
         super.onCreate()
         Core.init(this)
-        stations = StationRepo.load(this)
+        prefs = getSharedPreferences("raidio", MODE_PRIVATE)
+        worldStations = StationRepo.load(this)
+        band = try { Band.valueOf(prefs.getString("band", "WORLD")!!) } catch (_: Exception) { Band.WORLD }
+        LocalStations.cached(this)?.let { (region, list) ->
+            if (region == LocalStations.effectiveRegion(this)) localStations = list
+        }
+        status = getString(R.string.status_idle)
         player = ExoPlayer.Builder(this).build()
         player.setAudioAttributes(
             AudioAttributes.Builder()
@@ -76,6 +97,7 @@ class RadioService : Service(), Player.Listener {
             true
         )
         player.addListener(this)
+        if (band == Band.LOCAL && localStations.isEmpty()) refreshLocal()
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
@@ -88,15 +110,71 @@ class RadioService : Service(), Player.Listener {
         super.onDestroy()
     }
 
+    // ---- bands -----------------------------------------------------------
+
+    fun toggleBand() {
+        scanning = false
+        settling = false
+        handler.removeCallbacksAndMessages(null)
+        band = if (band == Band.WORLD) Band.LOCAL else Band.WORLD
+        prefs.edit().putString("band", band.name).apply()
+        if (band == Band.LOCAL && localStations.isEmpty()) {
+            refreshLocal()
+        } else {
+            status = getString(
+                if (band == Band.LOCAL) R.string.status_band_local else R.string.status_band_world
+            )
+            push()
+        }
+    }
+
+    /** Re-ask the directory for local stations (also after a region change). */
+    fun refreshLocal() {
+        if (fetchingLocal) return
+        fetchingLocal = true
+        val region = LocalStations.effectiveRegion(this)
+        status = getString(R.string.local_searching, region)
+        push()
+        Thread {
+            try {
+                val list = LocalStations.fetch(region)
+                LocalStations.saveCache(this, region, list)
+                handler.post {
+                    fetchingLocal = false
+                    localStations = list
+                    status = if (list.isEmpty())
+                        getString(R.string.local_none, region)
+                    else
+                        getString(R.string.local_found, list.size, region)
+                    push()
+                }
+            } catch (_: Exception) {
+                handler.post {
+                    fetchingLocal = false
+                    status = getString(R.string.local_fail)
+                    push()
+                }
+            }
+        }.start()
+    }
+
     // ---- public controls -------------------------------------------------
 
     fun startScan(excludeId: String? = null) {
+        if (stations.isEmpty()) {
+            status = if (fetchingLocal)
+                getString(R.string.local_searching, LocalStations.effectiveRegion(this))
+            else
+                getString(R.string.local_none, LocalStations.effectiveRegion(this))
+            push()
+            return
+        }
         val rnd = Random()
         order = stations
             .filter { it.id != excludeId }
             .sortedByDescending { Core.taste.score(it, null) + rnd.nextGaussian() * 0.01 }
         scanIdx = 0
-        best = null; bestScore = -1.0; bestTrack = null
+        best = null; bestScore = -1.0
         settling = false
         scanning = true
         probe()
@@ -106,7 +184,8 @@ class RadioService : Service(), Player.Listener {
         if (!scanning) return
         scanning = false
         handler.removeCallbacksAndMessages(null)
-        status = current?.let { "held at ${fmtFreq(it.freq)} — ${it.name}" } ?: "stopped"
+        status = current?.let { getString(R.string.status_held, fmtFreq(it.freq), it.name) }
+            ?: getString(R.string.status_idle)
         push()
     }
 
@@ -114,7 +193,7 @@ class RadioService : Service(), Player.Listener {
         scanning = false
         settling = false
         handler.removeCallbacksAndMessages(null)
-        status = "tuned by hand — ${st.name}"
+        status = getString(R.string.status_tuned, st.name)
         tuneInternal(st)
     }
 
@@ -123,6 +202,7 @@ class RadioService : Service(), Player.Listener {
     }
 
     fun step(dir: Int) {
+        if (stations.isEmpty()) return
         val cur = current
         val idx = if (cur == null) {
             if (dir > 0) 0 else stations.size - 1
@@ -138,7 +218,7 @@ class RadioService : Service(), Player.Listener {
         handler.removeCallbacksAndMessages(null)
         player.stop()
         playing = false
-        status = "quiet. press scan, or drag the dial."
+        status = getString(R.string.status_idle)
         stopForeground(STOP_FOREGROUND_REMOVE)
         push()
     }
@@ -149,7 +229,7 @@ class RadioService : Service(), Player.Listener {
         Core.taste.learn(Core.taste.featuresOf(st.id, st.tags, t?.artist, t?.title), true)
         if (t != null) Core.history.setVerdict(st, t, 1)
         lastScore = Core.taste.score(st, t)
-        status = "noted: more of this."
+        status = getString(R.string.status_noted_like)
         push()
     }
 
@@ -159,7 +239,7 @@ class RadioService : Service(), Player.Listener {
         val t = track
         Core.taste.learn(Core.taste.featuresOf(st.id, st.tags, t?.artist, t?.title), false)
         if (t != null) Core.history.setVerdict(st, t, -1)
-        status = "noted: not that. moving on…"
+        status = getString(R.string.status_noted_dislike)
         push()
         startScan(excludeId = st.id)
     }
@@ -177,16 +257,16 @@ class RadioService : Service(), Player.Listener {
             scanning = false
             if (b != null) {
                 settling = true
-                status = "no clean match — settling for best heard (${pct(bestScore)})"
+                status = getString(R.string.status_settling, pct(bestScore))
                 tuneInternal(b)
             } else {
-                status = "nothing came through. check the aerial (network)?"
+                status = getString(R.string.status_nothing)
                 push()
             }
             return
         }
         val st = order[scanIdx]
-        status = "scanning… ${fmtFreq(st.freq)}  ${st.name}"
+        status = getString(R.string.status_scanning, fmtFreq(st.freq), st.name)
         tuneInternal(st)
         handler.removeCallbacks(probeTimeout)
         handler.postDelayed(probeTimeout, Core.taste.probeSeconds * 1000L)
@@ -201,14 +281,14 @@ class RadioService : Service(), Player.Listener {
             scanning = false
             handler.removeCallbacks(probeTimeout)
             status = if (cold)
-                "first catch — teach me with ♥ / ✕"
+                getString(R.string.status_first_catch)
             else
-                "locked: match ${pct(score)} ≥ ${pct(Core.taste.threshold)}"
+                getString(R.string.status_locked, pct(score), pct(Core.taste.threshold))
             t?.let { Core.history.addHeard(st, it) }
             push()
             updateNotification()
         } else {
-            if (score > bestScore) { bestScore = score; best = st; bestTrack = t }
+            if (score > bestScore) { bestScore = score; best = st }
             scanIdx++
             probe()
         }
@@ -243,7 +323,7 @@ class RadioService : Service(), Player.Listener {
             lastScore = Core.taste.score(st, t)
             if (settling) {
                 settling = false
-                status = "settled here — best of the pass"
+                status = getString(R.string.status_settled)
             }
             push()
             updateNotification()
@@ -264,12 +344,12 @@ class RadioService : Service(), Player.Listener {
 
     override fun onPlayerError(error: PlaybackException) {
         if (scanning) {
-            status = "static at ${current?.let { fmtFreq(it.freq) } ?: "?"} — skipping"
+            status = getString(R.string.status_static, current?.let { fmtFreq(it.freq) } ?: "?")
             push()
             scanIdx++
             probe()
         } else {
-            status = "lost the signal. scan again?"
+            status = getString(R.string.status_lost)
             playing = false
             push()
         }
