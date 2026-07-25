@@ -21,6 +21,7 @@ import kotlin.math.round
 object LocalStations {
 
     private const val CACHE = "local_stations.json"
+    private const val CACHE_VERSION = 2
     private val HOSTS = listOf(
         "de1.api.radio-browser.info",
         "nl1.api.radio-browser.info",
@@ -57,6 +58,7 @@ object LocalStations {
         if (!f.exists()) return null
         return try {
             val o = JSONObject(f.readText())
+            if (o.optInt("v") != CACHE_VERSION) return null
             val region = o.getString("region")
             val arr = o.getJSONArray("stations")
             val out = ArrayList<Station>(arr.length())
@@ -81,6 +83,7 @@ object LocalStations {
                 arr.put(o)
             }
             val root = JSONObject()
+            root.put("v", CACHE_VERSION)
             root.put("region", region)
             root.put("ts", System.currentTimeMillis())
             root.put("stations", arr)
@@ -97,11 +100,11 @@ object LocalStations {
             try {
                 raw.clear()
                 if (region.length == 2) {
-                    raw.addAll(query(host, "countrycode=${enc(region)}&order=clickcount&reverse=true&limit=60&hidebroken=true"))
+                    raw.addAll(query(host, "countrycode=${enc(region)}&order=clickcount&reverse=true&limit=300&hidebroken=true"))
                 } else {
                     // a city / area name: try it as a state first, then in station names
-                    raw.addAll(query(host, "state=${enc(region)}&order=clickcount&reverse=true&limit=40&hidebroken=true"))
-                    raw.addAll(query(host, "name=${enc(region)}&order=clickcount&reverse=true&limit=40&hidebroken=true"))
+                    raw.addAll(query(host, "state=${enc(region)}&order=clickcount&reverse=true&limit=150&hidebroken=true"))
+                    raw.addAll(query(host, "name=${enc(region)}&order=clickcount&reverse=true&limit=100&hidebroken=true"))
                 }
                 if (raw.isNotEmpty()) break
             } catch (e: Exception) {
@@ -137,11 +140,11 @@ object LocalStations {
             val url = s.optString("url_resolved").ifBlank { s.optString("url") }
             val codec = s.optString("codec").uppercase()
             if (name.isBlank() || url.isBlank()) continue
-            if (!codec.contains("MP3") && !codec.contains("AAC")) continue
+            if (codec.contains("H.264") || codec.contains("H265")) continue // video feeds
             val key = name.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
             if (key.isBlank() || !seen.add(key)) continue
             out.add(s)
-            if (out.size >= 30) break
+            if (out.size >= 60) break
         }
         return out
     }
