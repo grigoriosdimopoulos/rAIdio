@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">rAIdio</string>
+    <string name="subtitle">handmade wireless set · learns your ear</string>
+    <string name="scan">scan</string>
+    <string name="scanning">scanning… (tap to hold)</string>
+    <string name="now_playing">— now playing —</string>
+    <string name="like">♥ like</string>
+    <string name="dislike">✕ not for me</string>
+    <string name="quiet">■ quiet</string>
+    <string name="prev">◀</string>
+    <string name="next">▶</string>
+    <string name="settings">log / settings</string>
+    <string name="back">← back</string>
+    <string name="settings_title">the logbook</string>
+    <string name="pickiness_fmt">pickiness — lock when match ≥ %1$d%%</string>
+    <string name="patience_fmt">patience — give each station %1$d s</string>
+    <string name="forget">forget everything I taught you</string>
+    <string name="forget_confirm">wipe the learned taste? the song log stays.</string>
+    <string name="forget_yes">wipe it</string>
+    <string name="forget_no">keep it</string>
+    <string name="tab_all">all heard</string>
+    <string name="tab_liked">♥ liked</string>
+    <string name="tab_disliked">✕ nope</string>
+    <string name="history_empty">nothing in the log yet.\nscan a little, the pages fill themselves.</string>
+    <string name="mark_like">♥ like — teach it</string>
+    <string name="mark_dislike">✕ dislike — teach it</string>
+    <string name="mark_clear">· clear mark</string>
+    <string name="mhz">MHz · FM</string>
+</resources>
