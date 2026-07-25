@@ -39,8 +39,26 @@ at all, which is the majority of Greek FM.
 **What leaves the phone:** a ~7 second clip of the radio stream, sent to
 audd.io to be matched. Nothing else — no location, no identifiers, no
 listening history. It can be switched off entirely in settings, in which
-case the app falls back to station text only. The app ships with audd.io's
-shared demo key, which is rate-limited; you can paste your own in settings.
+case the app falls back to station text only.
+
+### Keeping it free
+
+No key is needed: the app uses audd.io's shared demo token. That pool is
+capped globally, so under load some requests come back with error 901
+(measured: 14 of 16 succeeded in a burst). Signing up gives you 300 free
+requests, then it is paid — so the tuner is built to ask as rarely as it
+can:
+
+- **Remembers each station for 3 minutes.** A song lasts that long, so
+  re-tuning or re-scanning reuses the answer for free.
+- **Budget of 12 fingerprints per scan pass**, not one per station. A
+  60-station sweep can no longer burn 60 requests.
+- **Skips hopeless stations.** Once it has learned your taste, a station
+  the weights already rule out is passed over without spending a match.
+- **ICY text wins when it's a real credit** — free and instant.
+
+In practice a cold scan spends one or two requests, because it locks onto
+the first thing it can name and asks you to teach it.
 
 ## What it does
 

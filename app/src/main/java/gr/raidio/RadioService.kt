@@ -84,6 +84,16 @@ class RadioService : Service(), Player.Listener {
     private val recogCooldown = HashMap<String, Long>()
     var recognizing = false; private set
 
+    /**
+     * What each station was last heard playing, and until when that is still
+     * believable. A song runs three or four minutes, so re-tuning inside that
+     * window costs nothing instead of spending another fingerprint.
+     */
+    private val recogMemory = HashMap<String, Pair<Long, TrackInfo>>()
+
+    /** Fingerprints left in this scan pass — keeps one sweep from burning a whole quota. */
+    private var recogBudget = 0
+
     override fun onCreate() {
         super.onCreate()
         Core.init(this)
@@ -132,14 +142,44 @@ class RadioService : Service(), Player.Listener {
         handler.postDelayed(recognizeSoon, graceMs)
     }
 
+    private fun remembered(st: Station): TrackInfo? {
+        val (until, t) = recogMemory[st.id] ?: return null
+        return if (System.currentTimeMillis() < until) t else null
+    }
+
+    /**
+     * Mid-scan, don't spend a fingerprint on a station the learned weights
+     * already rule out, and never spend more than a handful in one sweep.
+     * Off-scan the user asked for it, so always oblige.
+     */
+    private fun worthFingerprinting(st: Station): Boolean {
+        if (!Recognizer.isEnabled(this)) return false
+        if (!scanning) return true
+        if (recogBudget <= 0) return false
+        if (Core.taste.hasLearnedAnything() &&
+            Core.taste.score(st, null) < Core.taste.threshold * 0.7
+        ) return false
+        return true
+    }
+
     /** @param force ignore the per-station cooldown (used by the manual button) */
     fun recognizeNow(force: Boolean) {
         val st = current ?: return
         if (!Recognizer.isEnabled(this)) return
         if (recognizing) return
+
+        // free answer: this station was identified a moment ago
+        if (!force) {
+            remembered(st)?.let { onTrackIdentified(it); return }
+            if (!worthFingerprinting(st)) {
+                if (scanning) evaluate(track)
+                return
+            }
+        }
         val now = System.currentTimeMillis()
         if (!force && (recogCooldown[st.id] ?: 0L) > now) return
         recogCooldown[st.id] = now + 30_000
+        if (scanning) recogBudget--
 
         val gen = tuneGen
         recognizing = true
@@ -158,7 +198,9 @@ class RadioService : Service(), Player.Listener {
                 if (gen != tuneGen) return@post          // we've moved on since
                 val song = out.result
                 if (song != null) {
-                    onTrackIdentified(TrackInfo.fromRecognition(song))
+                    val t = TrackInfo.fromRecognition(song)
+                    recogMemory[st.id] = (System.currentTimeMillis() + 180_000) to t
+                    onTrackIdentified(t)
                     return@post
                 }
                 // back off harder when the service itself turned us away
@@ -244,6 +286,7 @@ class RadioService : Service(), Player.Listener {
         best = null; bestScore = -1.0
         settling = false
         scanning = true
+        recogBudget = 12
         probe()
     }
 
@@ -350,6 +393,14 @@ class RadioService : Service(), Player.Listener {
         tuneInternal(st)
         probeExtensions = 0
         handler.removeCallbacks(probeTimeout)
+
+        // heard this one a moment ago — judge it straight away, for free
+        val known = remembered(st)
+        if (known != null) {
+            track = known
+            handler.post { if (scanning) evaluate(known) }
+            return
+        }
         handler.postDelayed(probeTimeout, Core.taste.probeSeconds * 1000L)
         scheduleRecognition(2000)
     }
