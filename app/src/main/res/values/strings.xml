@@ -53,6 +53,7 @@
     <string name="status_noted_dislike">noted: not that. moving on…</string>
     <string name="status_settling">no clean match — settling for best heard (%1$s)</string>
     <string name="status_settled">settled here — best of the pass</string>
+    <string name="status_moving_on">this one isn\'t for you (%1$s) — off to find another</string>
     <string name="status_nothing">nothing came through. check the aerial (network)?</string>
     <string name="status_scanning">scanning… %1$s  %2$s</string>
     <string name="status_first_catch">first catch — teach me with ♥ / ✕</string>

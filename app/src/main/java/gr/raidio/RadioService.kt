@@ -94,6 +94,35 @@ class RadioService : Service(), Player.Listener {
     /** Fingerprints left in this scan pass — keeps one sweep from burning a whole quota. */
     private var recogBudget = 0
 
+    /**
+     * True when the tuner picked this station itself, so it is free to walk
+     * away once the song turns. Tuning by hand or holding a station means the
+     * choice was yours, and it stays put.
+     */
+    private var autoHunt = false
+    private var lastWanderAt = 0L
+    /** stations that announce their songs in text — no need to fingerprint those on a timer */
+    private val icyStations = HashSet<String>()
+
+    /** While parked, look again now and then in case the song changed. */
+    private val recheckSong: Runnable = object : Runnable {
+        override fun run() {
+            val st = current
+            if (!playing || scanning || st == null) return
+            if (!icyStations.contains(st.id) && Recognizer.isEnabled(this@RadioService)) {
+                recogMemory.remove(st.id)
+                recognizeNow(true)
+            }
+            handler.postDelayed(this, RECHECK_MS)
+        }
+    }
+
+    private fun parkHere(chosenByTuner: Boolean) {
+        autoHunt = chosenByTuner
+        handler.removeCallbacks(recheckSong)
+        handler.postDelayed(recheckSong, RECHECK_MS)
+    }
+
     override fun onCreate() {
         super.onCreate()
         Core.init(this)
@@ -281,12 +310,14 @@ class RadioService : Service(), Player.Listener {
         val rnd = Random()
         order = stations
             .filter { it.id != excludeId }
-            .sortedByDescending { Core.taste.score(it, null) + rnd.nextGaussian() * 0.01 }
+            // score against what we last heard there, when we know it
+            .sortedByDescending { Core.taste.score(it, remembered(it)) + rnd.nextGaussian() * 0.03 }
         scanIdx = 0
         best = null; bestScore = -1.0
         settling = false
         scanning = true
         recogBudget = 12
+        handler.removeCallbacks(recheckSong)
         probe()
     }
 
@@ -294,6 +325,7 @@ class RadioService : Service(), Player.Listener {
         if (!scanning) return
         scanning = false
         handler.removeCallbacksAndMessages(null)
+        parkHere(chosenByTuner = false)
         status = current?.let { getString(R.string.status_held, fmtFreq(it.freq), it.name) }
             ?: getString(R.string.status_idle)
         push()
@@ -305,6 +337,7 @@ class RadioService : Service(), Player.Listener {
         handler.removeCallbacksAndMessages(null)
         status = getString(R.string.status_tuned, st.name)
         tuneInternal(st)
+        parkHere(chosenByTuner = false)
         scheduleRecognition(3000)
     }
 
@@ -382,6 +415,7 @@ class RadioService : Service(), Player.Listener {
                 settling = true
                 status = getString(R.string.status_settling, pct(bestScore))
                 tuneInternal(b)
+                parkHere(chosenByTuner = true)
             } else {
                 status = getString(R.string.status_nothing)
                 push()
@@ -413,6 +447,7 @@ class RadioService : Service(), Player.Listener {
         if (score >= Core.taste.threshold || (cold && t != null)) {
             scanning = false
             handler.removeCallbacks(probeTimeout)
+            parkHere(chosenByTuner = true)
             status = if (cold)
                 getString(R.string.status_first_catch)
             else
@@ -459,6 +494,7 @@ class RadioService : Service(), Player.Listener {
             return
         }
         handler.removeCallbacks(recognizeSoon)
+        icyStations.add(st.id)   // this one credits its songs; no need to listen on a timer
         onTrackIdentified(t)
     }
 
@@ -472,14 +508,35 @@ class RadioService : Service(), Player.Listener {
             evaluate(t)
         } else {
             lastScore = Core.taste.score(st, t)
+            if (settling) settling = false
+
+            // the song turned and this one isn't for you — go and find another
+            if (shouldWanderOff(lastScore)) {
+                lastWanderAt = System.currentTimeMillis()
+                status = getString(R.string.status_moving_on, pct(lastScore))
+                push()
+                startScan(excludeId = st.id)
+                return
+            }
             status = if (t.fromAudio)
                 getString(R.string.status_heard_it, pct(lastScore))
             else
                 getString(R.string.status_from_text)
-            if (settling) settling = false
             push()
             updateNotification()
         }
+    }
+
+    /**
+     * Leaving is only right once it has been taught enough to have an opinion,
+     * when the miss is clear rather than a hair under the line, and not so
+     * often that the dial never settles.
+     */
+    private fun shouldWanderOff(score: Double): Boolean {
+        if (!autoHunt || scanning) return false
+        if (!Core.taste.confidentEnoughToWander()) return false
+        if (score >= Core.taste.threshold - 0.03) return false
+        return System.currentTimeMillis() - lastWanderAt > WANDER_GAP_MS
     }
 
     override fun onMetadata(metadata: Metadata) {
@@ -554,6 +611,9 @@ class RadioService : Service(), Player.Listener {
     companion object {
         private const val CHANNEL = "raidio.playback"
         private const val NOTIF_ID = 41
+        private const val RECHECK_MS = 150_000L
+        /** don't bounce between stations faster than this */
+        private const val WANDER_GAP_MS = 60_000L
 
         fun fmtFreq(f: Double): String = String.format(Locale.US, "%.1f", f)
         fun pct(v: Double): String = "${(v * 100).toInt()}%"

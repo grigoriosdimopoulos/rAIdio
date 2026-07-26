@@ -53,6 +53,7 @@
     <string name="status_noted_dislike">σημειώθηκε: όχι αυτό. προχωράμε…</string>
     <string name="status_settling">κανένα καθαρό ταίρι — μένω στο καλύτερο που άκουσα (%1$s)</string>
     <string name="status_settled">έμεινα εδώ — το καλύτερο της βόλτας</string>
+    <string name="status_moving_on">αυτό δεν σου κάνει (%1$s) — πάω να βρω άλλο</string>
     <string name="status_nothing">δεν πέρασε τίποτα. για δες την κεραία (δίκτυο);</string>
     <string name="status_scanning">σαρώνει… %1$s  %2$s</string>
     <string name="status_first_catch">πρώτη ψαριά — μάθε με με ♥ / ✕</string>

@@ -68,10 +68,39 @@ the first thing it can name and asks you to teach it.
   first station that clears your pickiness threshold** — good enough beats
   perfect, which keeps the scan fast. If nothing clears the bar on a full
   pass, it settles for the best thing it heard.
-- **Learns from feedback** — ♥ / ✕ nudge per-feature weights (station,
-  genre tags, recognised genres, artist, title words) in a tiny online
-  logistic model stored on-device. Telling it a pick was wrong (✕) makes
-  it learn *and* immediately resume scanning, skipping that station.
+- **Learns from feedback** — ♥ / ✕ move per-feature weights along the
+  logistic gradient in a tiny on-device model. Telling it a pick was wrong
+  (✕) makes it learn *and* immediately resume scanning, skipping that
+  station.
+- **Moves on by itself.** When the song ends and the next one isn't to
+  your taste, the tuner leaves and hunts again — but only once it has
+  been taught enough to have an opinion (3 verdicts), only on a clear
+  miss, and at most once a minute so the dial isn't twitchy. Tune by hand
+  or hold a station and it stays: that choice was yours, not its.
+
+### Why it doesn't get stuck on one station
+
+A station and its blurb tags describe *everything* it ever plays, so they
+are treated as a **prior** — a hunch before the music starts. The song's
+own genre and artist are the **evidence**. Once the song is known the
+prior is scaled down to a quarter, which is what stops two likes on one
+station from pinning the tuner there and scoring its adverts as
+favourites.
+
+Tuned against that exact failure. After 30 likes on one station:
+
+| situation | score | behaviour |
+|---|---|---|
+| the loved song again | 0.98 | stays |
+| an advert on that same station | 0.52 | leaves |
+| a genre you never endorsed, same station | 0.52 | leaves |
+| your loved genre on a **different** station | 0.98 | finds it |
+| an unknown news station | 0.50 | leaves |
+
+Learning rates and caps differ per evidence kind — station and tag weights
+are held to ±0.6 and learn slowly, artist and genre reach ±4. Because
+updates follow the gradient, a verdict the model already agrees with
+barely moves anything, so nothing runs away.
 - **Manual tuning** — drag the hand-inked dial needle (it snaps to the
   nearest station) or step with ◀ / ▶.
 - **One main screen** — big frequency readout, dial, station, now-playing

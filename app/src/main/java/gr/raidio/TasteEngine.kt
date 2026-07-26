@@ -7,10 +7,16 @@ import kotlin.math.exp
 import kotlin.math.sqrt
 
 /**
- * A tiny online learner. Every station/track is broken into features
- * (station id, genre tags, artist, title words); each feature carries a
- * learned weight. like/dislike nudges the weights, score() squashes their
- * sum through a sigmoid so it reads as a 0..1 "match".
+ * A small online learner over two kinds of evidence.
+ *
+ * A station and its blurb tags describe *everything* it ever plays, so they
+ * are only a prior — a hunch before the music starts. The song's own genre,
+ * artist and title are the actual evidence. Once we know what is playing,
+ * the prior steps aside; otherwise liking two songs on one station would
+ * pin the tuner there forever, judging adverts as favourites.
+ *
+ * Feedback moves the weights along the logistic gradient, so a verdict the
+ * model already agrees with barely shifts anything and nothing runs away.
  */
 class TasteEngine(ctx: Context) {
 
@@ -19,7 +25,7 @@ class TasteEngine(ctx: Context) {
     private val weights = HashMap<String, Double>()
 
     var threshold: Double
-        get() = prefs.getFloat("threshold", 0.50f).toDouble()
+        get() = prefs.getFloat("threshold", 0.55f).toDouble()
         set(v) { prefs.edit().putFloat("threshold", v.toFloat()).apply() }
 
     var probeSeconds: Int
@@ -29,6 +35,14 @@ class TasteEngine(ctx: Context) {
     init { load() }
 
     fun hasLearnedAnything(): Boolean = weights.isNotEmpty()
+
+    /** How many verdicts it has been given — how much its opinion is worth. */
+    var feedbackCount: Int
+        get() = prefs.getInt("feedback_count", 0)
+        private set(v) { prefs.edit().putInt("feedback_count", v).apply() }
+
+    /** Enough taught that it may walk away from a song on its own. */
+    fun confidentEnoughToWander(): Boolean = feedbackCount >= 3
 
     fun featuresOf(
         stationId: String,
@@ -60,24 +74,37 @@ class TasteEngine(ctx: Context) {
 
     fun scoreFeatures(feats: List<String>): Double {
         if (feats.isEmpty()) return 0.5
-        var s = 0.0
-        for (f in feats) s += weights[f] ?: 0.0
-        return 1.0 / (1.0 + exp(-s / sqrt(feats.size.toDouble())))
+        var songSum = 0.0
+        var priorSum = 0.0
+        var songKnown = false
+        for (f in feats) {
+            val v = weights[f] ?: 0.0
+            if (isPrior(f)) priorSum += v else { songSum += v; songKnown = true }
+        }
+        // knowing the song makes the station's reputation nearly irrelevant
+        val total = songSum + (if (songKnown) PRIOR_WEIGHT_WITH_SONG else 1.0) * priorSum
+        return 1.0 / (1.0 + exp(-total / sqrt(feats.size.toDouble())))
     }
 
     @Synchronized
     fun learn(feats: List<String>, liked: Boolean) {
-        val lr = if (liked) 0.6 else -0.6
+        if (feats.isEmpty()) return
+        val p = scoreFeatures(feats)
+        val err = (if (liked) 1.0 else 0.0) - p
+        val n = sqrt(feats.size.toDouble())
         for (f in feats) {
-            val w = ((weights[f] ?: 0.0) + lr).coerceIn(-4.0, 4.0)
-            weights[f] = w
+            val k = kind(f)
+            val moved = (weights[f] ?: 0.0) + LR[k] * err / n
+            weights[f] = moved.coerceIn(-CAP[k], CAP[k])
         }
+        feedbackCount++
         save()
     }
 
     @Synchronized
     fun reset() {
         weights.clear()
+        feedbackCount = 0
         save()
     }
 
@@ -91,7 +118,12 @@ class TasteEngine(ctx: Context) {
         if (!file.exists()) return
         try {
             val o = JSONObject(file.readText())
-            for (k in o.keys()) weights[k] = o.getDouble(k)
+            for (k in o.keys()) {
+                val cap = CAP[kind(k)]
+                // weights saved by older builds used a flat scale; clamping keeps
+                // the preferences while making them safe under the new one
+                weights[k] = o.getDouble(k).coerceIn(-cap, cap)
+            }
         } catch (_: Exception) { /* corrupt file: start fresh */ }
     }
 
@@ -105,5 +137,32 @@ class TasteEngine(ctx: Context) {
 
     companion object {
         private val STOP = setOf("the", "and", "feat", "with", "for", "you", "remix", "mix", "edit", "version", "radio")
+
+        private const val STATION = 0
+        private const val TAG = 1
+        private const val GENRE = 2
+        private const val ARTIST = 3
+        private const val WORD = 4
+
+        /** how fast each kind of evidence learns */
+        private val LR = doubleArrayOf(0.25, 0.20, 1.80, 2.20, 0.30)
+        /** how far each kind is ever allowed to go */
+        private val CAP = doubleArrayOf(0.60, 0.60, 4.0, 4.0, 0.80)
+
+        /** the station's say once the song itself is known */
+        private const val PRIOR_WEIGHT_WITH_SONG = 0.25
+
+        private fun kind(f: String): Int = when {
+            f.startsWith("station:") -> STATION
+            f.startsWith("tag:") -> TAG
+            f.startsWith("genre:") -> GENRE
+            f.startsWith("artist:") -> ARTIST
+            else -> WORD
+        }
+
+        private fun isPrior(f: String): Boolean {
+            val k = kind(f)
+            return k == STATION || k == TAG
+        }
     }
 }
